@@ -1,0 +1,33 @@
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfplan
+tfplan
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Variable files and backend config hold your real IDs. Keep only the *.example files.
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+backend.hcl
+!backend.hcl.example
+
+# Never commit credentials
+*.pem
+*.key
+.env
+.env.*
+*credentials*
+*creds*
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
