@@ -1,0 +1,52 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-prometheus-stack
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1" # after Kyverno and Traefik
+spec:
+  project: default
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: 96.11.1
+    helm:
+      valuesObject:
+        # Alertmanager is off to save memory on small nodes. Turn it on when you build the SLO alerts.
+        alertmanager:
+          enabled: false
+        prometheus:
+          prometheusSpec:
+            retention: 2d
+            # Pick up ServiceMonitors, PodMonitors and rules from every namespace, so
+            # onboarded teams only need to ship the objects in their own Helm chart.
+            serviceMonitorSelectorNilUsesHelmValues: false
+            podMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            resources:
+              requests:
+                cpu: 100m
+                memory: 400Mi
+              limits:
+                memory: 900Mi
+        grafana:
+          # LAB SHORTCUT: the chart's default admin credentials. The Grafana service is
+          # ClusterIP only (reach it with kubectl port-forward). Replace with a secret
+          # from Key Vault before exposing it anywhere.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true # the Prometheus Operator CRDs are too large for client-side apply

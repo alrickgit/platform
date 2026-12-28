@@ -1,0 +1,7 @@
+# Copy to backend.hcl (git-ignored) and fill in the bootstrap outputs.
+# Use with: terraform init -backend-config=backend.hcl
+resource_group_name  = "plab-tfstate-rg"
+storage_account_name = "plabtfstateabcde"
+container_name       = "tfstate"
+key                  = "cluster.tfstate"
+use_azuread_auth     = true

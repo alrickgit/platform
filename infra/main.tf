@@ -105,6 +105,7 @@ resource "azurerm_kubernetes_cluster" "main" {
     node_count      = var.node_count
     vnet_subnet_id  = azurerm_subnet.nodes.id
     os_disk_size_gb = 64
+    temporary_name_for_rotation  = "temp"
 
     upgrade_settings {
       max_surge = "1"

@@ -1,0 +1,34 @@
+# Argo CD Helm values. Kept small on purpose: the lab nodes are small, so unused
+# components are off and everything has modest requests and limits.
+# Chart: argo-cd (see var.argocd_chart_version).
+
+dex:
+  enabled: false # no SSO in the lab. Re-enable when you add Entra ID login.
+
+notifications:
+  enabled: false # not needed until you want deploy notifications
+
+controller:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+server:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+
+repoServer:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 384Mi }
+
+applicationSet:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 192Mi }
+
+redis:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 128Mi }

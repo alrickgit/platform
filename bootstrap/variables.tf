@@ -1,5 +1,5 @@
 variable "subscription_id" {
-  description = "Your PERSONAL Azure subscription id. Never an employer subscription."
+  description = "Your PERSONAL Azure subscription id."
   type        = string
 }
 
