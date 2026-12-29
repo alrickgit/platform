@@ -100,12 +100,12 @@ resource "azurerm_kubernetes_cluster" "main" {
   local_account_disabled    = false # lab convenience. Set true once Entra RBAC is wired up.
 
   default_node_pool {
-    name            = "system"
-    vm_size         = var.node_vm_size
-    node_count      = var.node_count
-    vnet_subnet_id  = azurerm_subnet.nodes.id
-    os_disk_size_gb = 64
-    temporary_name_for_rotation  = "temp"
+    name                        = "system"
+    vm_size                     = var.node_vm_size
+    node_count                  = var.node_count
+    vnet_subnet_id              = azurerm_subnet.nodes.id
+    os_disk_size_gb             = 64
+    temporary_name_for_rotation = "temp"
 
     upgrade_settings {
       max_surge = "1"

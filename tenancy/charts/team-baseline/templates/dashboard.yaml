@@ -1,0 +1,14 @@
+# Grafana finds this ConfigMap through its sidecar (label grafana_dashboard) and files it
+# under a folder named after the team (annotation grafana_folder).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-{{ .Release.Namespace }}
+  labels:
+    grafana_dashboard: "1"
+    {{- include "team-baseline.labels" . | nindent 4 }}
+  annotations:
+    grafana_folder: {{ .Values.team | quote }}
+data:
+  {{ .Release.Namespace }}.json: |-
+{{ .Files.Get "dashboards/namespace.json" | replace "__NAMESPACE__" .Release.Namespace | replace "__TEAM__" .Values.team | indent 4 }}

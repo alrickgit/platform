@@ -1,12 +1,16 @@
-data "azurerm_kubernetes_cluster" "main" {
-  name                = var.aks_cluster_name
-  resource_group_name = var.resource_group_name
-}
-
 # ---------------------------------------------------------------------------
 # Argo CD. Terraform installs this one thing. Argo CD then installs everything
 # else that runs in the cluster (Kyverno, ingress, monitoring) from Git.
+#
+# It lives in this stack on purpose: one apply builds the cluster and hands it to Argo CD.
+# The trade-off (providers configured from a resource in the same stack) is in
+# docs/decisions.md, entry 2.
 # ---------------------------------------------------------------------------
+locals {
+  # Defaults to this platform repo on GitHub. Set gitops_repo_url only for a non-GitHub remote.
+  gitops_repo_url = coalesce(var.gitops_repo_url, "https://github.com/${var.github_owner}/${var.github_repo}.git")
+}
+
 resource "helm_release" "argocd" {
   name             = "argocd"
   namespace        = "argocd"
@@ -19,6 +23,8 @@ resource "helm_release" "argocd" {
   timeout = 600
 
   values = [file("${path.module}/values/argocd.yaml")]
+
+  depends_on = [azurerm_kubernetes_cluster.main]
 }
 
 # ---------------------------------------------------------------------------
@@ -46,7 +52,7 @@ resource "helm_release" "root_app" {
         namespace = "argocd"
         project   = "default"
         source = {
-          repoURL        = var.gitops_repo_url
+          repoURL        = local.gitops_repo_url
           targetRevision = var.gitops_revision
           path           = var.gitops_addons_path
           directory      = { recurse = true }

@@ -1,0 +1,11 @@
+# The ONE backend file for every stack. Copy to backend.hcl (git-ignored) and fill in the bootstrap outputs.
+# The state file name is the only thing that differs per stack, so it is passed on the command line:
+#
+#   terraform init -backend-config=../backend.hcl -backend-config="key=infra.tfstate"
+#   terraform init -backend-config=../backend.hcl -backend-config="key=tenancy.tfstate"
+#
+# The bootstrap stack uses local state and does not need this file.
+resource_group_name  = "plab-tfstate-rg"
+storage_account_name = "plabtfstateabcde"
+container_name       = "tfstate"
+use_azuread_auth     = true

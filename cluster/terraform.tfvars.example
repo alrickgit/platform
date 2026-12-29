@@ -1,8 +1,0 @@
-# Copy to terraform.tfvars (git-ignored) and fill in your own values.
-subscription_id     = "00000000-0000-0000-0000-000000000000"
-resource_group_name = "plab-dev-rg"  # infra output: resource_group
-aks_cluster_name    = "plab-dev-aks" # infra output: aks_name
-
-# Must be a PUBLIC repo unless you add repository credentials to Argo CD.
-gitops_repo_url = "https://github.com/your-github-username/platform.git"
-gitops_revision = "main"

@@ -1,0 +1,30 @@
+# The service account the team's pods use to reach their own Key Vault with workload identity.
+# Pods must also carry the label  azure.workload.identity/use: "true"  and set
+# serviceAccountName: workload  (the template app chart does both).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: workload
+  labels:
+    {{- include "team-baseline.labels" . | nindent 4 }}
+  {{- if .Values.workloadIdentity.clientId }}
+  annotations:
+    azure.workload.identity/client-id: {{ .Values.workloadIdentity.clientId | quote }}
+  {{- end }}
+{{- if .Values.rbac.groupObjectId }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-editors
+  labels:
+    {{- include "team-baseline.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: {{ .Values.rbac.groupObjectId | quote }}
+{{- end }}

@@ -1,0 +1,21 @@
+# Copy this file to teams/<your-team>.yaml and open a pull request.
+# Files starting with an underscore are ignored by the platform.
+# The format is checked against teams/schema.json before anything is built.
+
+team: payments # 3-10 lowercase letters or digits, starting with a letter
+owners:
+  - alice@example.com
+environments: [dev, prod] # dev, prod, or both
+
+# Optional. Defaults to <team>-app under the platform's GitHub owner.
+# repo: payments-api
+
+# Optional. Applied to EACH environment namespace. Defaults: cpu "2", memory 4Gi, pods "30".
+quota:
+  cpu: "4"
+  memory: 8Gi
+  pods: "30"
+
+# Optional. Only takes effect once the cluster has Entra integration.
+# rbac:
+#   groupObjectId: 00000000-0000-0000-0000-000000000000

@@ -1,0 +1,32 @@
+# Defaults. Terraform (the tenancy stack) overrides these for every team namespace.
+
+team: ""
+environment: ""
+ownerEmails: []
+
+# Applied to EACH environment namespace of the team.
+quota:
+  cpu: "2"
+  memory: 4Gi
+  pods: "30"
+
+# Default requests and limits for containers that do not set their own.
+defaults:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+workloadIdentity:
+  clientId: "" # client id of the team's managed identity
+
+rbac:
+  groupObjectId: "" # Entra group object id. Needs Entra integration on the cluster to take effect.
+
+# Namespaces allowed to send traffic into team pods.
+ingressNamespace: traefik
+monitoringNamespace: monitoring
+
+# Terraform sets this to a hash of the chart files, so editing the chart triggers an upgrade.
+chartChecksum: ""

@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Platform Lab team onboarding file",
+  "description": "One file per team in teams/. A pull request adding a file onboards the team.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["team", "owners", "environments"],
+  "properties": {
+    "team": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{2,9}$",
+      "description": "3 to 10 lowercase letters or digits, starting with a letter. Becomes part of namespace, identity and vault names."
+    },
+    "owners": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$" },
+      "description": "Email addresses of the people responsible for the team's namespaces."
+    },
+    "repo": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,100}$",
+      "description": "Name of the team's app repo under the platform's GitHub owner. Defaults to <team>-app."
+    },
+    "environments": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["dev", "prod"] },
+      "description": "Each environment becomes its own namespace, <team>-<environment>."
+    },
+    "quota": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Resource quota applied to EACH environment namespace.",
+      "properties": {
+        "cpu": { "type": "string", "pattern": "^[0-9]+(m)?$", "description": "CPU requests, for example \"4\" or \"500m\"." },
+        "memory": { "type": "string", "pattern": "^[0-9]+(Mi|Gi)$", "description": "Memory requests, for example \"8Gi\"." },
+        "pods": { "type": "string", "pattern": "^[0-9]+$", "description": "Maximum number of pods." }
+      }
+    },
+    "rbac": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "groupObjectId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$",
+          "description": "Entra group object id granted edit rights in the team namespaces. Only takes effect once the cluster has Entra integration."
+        }
+      }
+    }
+  }
+}

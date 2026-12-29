@@ -2,6 +2,12 @@ name: infra
 
 # Pull requests run validate + plan. Pushes to main run apply.
 # Authentication is OIDC federation: no client secret is stored anywhere.
+#
+# Variables: CI has no platform.tfvars (it is git-ignored). To override defaults such as the node size,
+# paste the same contents as your local platform.tfvars into ONE repository variable named PLATFORM_TFVARS.
+# This job writes it to platform.tfvars before planning. Without it, defaults apply and the required
+# values below come from the GitHub context and the other repository variables.
+#
 # Action versions below are placeholders. Before relying on this, check the latest
 # releases and pin each action to a full commit SHA.
 
@@ -35,6 +41,8 @@ env:
   ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
   ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
   TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_github_owner: ${{ github.repository_owner }}
+  TF_VAR_github_repo: ${{ github.event.repository.name }}
 
 defaults:
   run:
@@ -97,7 +105,11 @@ jobs:
             -backend-config="use_azuread_auth=true"
 
       - name: terraform plan
-        run: terraform plan -input=false -no-color -out=tfplan | tee plan.txt
+        env:
+          PLATFORM_TFVARS: ${{ vars.PLATFORM_TFVARS }}
+        run: |
+          printf '%s\n' "$PLATFORM_TFVARS" > ../platform.tfvars
+          terraform plan -input=false -no-color -var-file=../platform.tfvars -out=tfplan | tee plan.txt
 
       - name: Show plan in the job summary
         if: always()
@@ -138,7 +150,11 @@ jobs:
 
       # Re-plan on the merged commit and apply that exact plan.
       - name: terraform plan
-        run: terraform plan -input=false -no-color -out=tfplan
+        env:
+          PLATFORM_TFVARS: ${{ vars.PLATFORM_TFVARS }}
+        run: |
+          printf '%s\n' "$PLATFORM_TFVARS" > ../platform.tfvars
+          terraform plan -input=false -no-color -var-file=../platform.tfvars -out=tfplan
 
       - name: terraform apply
         run: terraform apply -input=false -auto-approve tfplan

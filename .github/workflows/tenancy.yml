@@ -1,0 +1,193 @@
+name: tenancy
+
+# Onboarding workflow. A pull request that adds or changes teams/<team>.yaml gets:
+#   1. the file checked against teams/schema.json (readable errors),
+#   2. Terraform fmt, validate, tflint and tfsec,
+#   3. a plan showing exactly what the team will get.
+# Merging to main applies it. Authentication is OIDC federation, no stored secrets.
+#
+# Repository variables needed (Settings, Secrets and variables, Actions, Variables):
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID,
+#   TFSTATE_RESOURCE_GROUP, TFSTATE_STORAGE_ACCOUNT, TFSTATE_CONTAINER
+# Optional: PLATFORM_TFVARS, the contents of your local platform.tfvars, for any non-default value.
+# The cluster, resource group and OIDC issuer are read from the infra stack's outputs, so they are
+# not repeated here. Apply the infra stack before this workflow can plan.
+#
+# Action versions are placeholders. Check the latest releases and pin each to a commit SHA.
+
+on:
+  pull_request:
+    paths:
+      - "teams/**"
+      - "tenancy/**"
+      - ".tflint.hcl"
+      - ".github/workflows/tenancy.yml"
+  push:
+    branches: [main]
+    paths:
+      - "teams/**"
+      - "tenancy/**"
+      - ".tflint.hcl"
+      - ".github/workflows/tenancy.yml"
+  workflow_dispatch: {}
+
+permissions:
+  id-token: write # required to request the OIDC token
+  contents: read
+
+concurrency:
+  group: tenancy-${{ github.ref }}
+  cancel-in-progress: false # never cancel a running apply
+
+env:
+  TF_IN_AUTOMATION: "true"
+  ARM_USE_OIDC: "true"
+  ARM_USE_AZUREAD: "true"
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_tfstate_resource_group: ${{ vars.TFSTATE_RESOURCE_GROUP }}
+  TF_VAR_tfstate_storage_account: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+  TF_VAR_tfstate_container: ${{ vars.TFSTATE_CONTAINER }}
+  TF_VAR_github_owner: ${{ github.repository_owner }}
+
+jobs:
+  team-files:
+    name: check team files against the schema
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install check-jsonschema
+        run: pip install check-jsonschema # pin a version once you have chosen one
+
+      - name: Validate teams/*.yaml
+        run: |
+          files=$(find teams -maxdepth 1 -name '*.yaml' ! -name '_*' | sort)
+          if [ -z "$files" ]; then
+            echo "No team files yet, nothing to check."
+          else
+            check-jsonschema --schemafile teams/schema.json $files
+          fi
+
+  validate:
+    name: fmt, validate, tflint, tfsec
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tenancy
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: terraform init (no backend)
+        run: terraform init -backend=false -input=false
+
+      - name: terraform validate
+        run: terraform validate
+
+      - uses: terraform-linters/setup-tflint@v4
+
+      - name: tflint
+        run: |
+          tflint --init --config=../.tflint.hcl
+          tflint --config=../.tflint.hcl --format=compact
+
+      - name: tfsec
+        uses: aquasecurity/tfsec-action@v1.0.3
+        with:
+          working_directory: tenancy
+
+  plan:
+    name: plan
+    needs: [team-files, validate]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tenancy
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: terraform init
+        run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}" \
+            -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}" \
+            -backend-config="container_name=${{ vars.TFSTATE_CONTAINER }}" \
+            -backend-config="key=tenancy.tfstate" \
+            -backend-config="use_azuread_auth=true"
+
+      - name: terraform plan
+        env:
+          PLATFORM_TFVARS: ${{ vars.PLATFORM_TFVARS }}
+        run: |
+          printf '%s\n' "$PLATFORM_TFVARS" > ../platform.tfvars
+          terraform plan -input=false -no-color -var-file=../platform.tfvars -out=tfplan | tee plan.txt
+
+      - name: Show plan in the job summary
+        if: always()
+        run: |
+          {
+            echo '### terraform plan (tenancy)'
+            echo '```'
+            tail -n 250 plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    name: apply
+    needs: plan
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # The same "production" environment as the infra workflow. Add yourself as a required reviewer for a manual gate.
+    environment: production
+    defaults:
+      run:
+        working-directory: tenancy
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: terraform init
+        run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}" \
+            -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}" \
+            -backend-config="container_name=${{ vars.TFSTATE_CONTAINER }}" \
+            -backend-config="key=tenancy.tfstate" \
+            -backend-config="use_azuread_auth=true"
+
+      # Re-plan on the merged commit and apply that exact plan.
+      - name: terraform plan
+        env:
+          PLATFORM_TFVARS: ${{ vars.PLATFORM_TFVARS }}
+        run: |
+          printf '%s\n' "$PLATFORM_TFVARS" > ../platform.tfvars
+          terraform plan -input=false -no-color -var-file=../platform.tfvars -out=tfplan
+
+      - name: terraform apply
+        run: terraform apply -input=false -auto-approve tfplan

@@ -3,6 +3,8 @@ kind: Application
 metadata:
   name: kube-prometheus-stack
   namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io # deleting this app also deletes what it deployed
   annotations:
     argocd.argoproj.io/sync-wave: "1" # after Kyverno and Traefik
 spec:
@@ -40,6 +42,13 @@ spec:
               memory: 128Mi
             limits:
               memory: 256Mi
+          # Team dashboards arrive as ConfigMaps in each team's namespace (the sidecar already
+          # searches every namespace). The folder annotation puts each team in its own Grafana folder.
+          sidecar:
+            dashboards:
+              folderAnnotation: grafana_folder
+              provider:
+                foldersFromFilesStructure: true
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring

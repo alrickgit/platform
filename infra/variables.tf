@@ -91,3 +91,47 @@ variable "extra_tags" {
   type        = map(string)
   default     = {}
 }
+
+# ---------------------------------------------------------------------------
+# GitOps bootstrap (Argo CD)
+# ---------------------------------------------------------------------------
+variable "github_owner" {
+  description = "GitHub user or org that owns the platform repo. Shared with the bootstrap and tenancy stacks through platform.tfvars."
+  type        = string
+}
+
+variable "github_repo" {
+  description = "Name of the platform repo."
+  type        = string
+  default     = "platform"
+}
+
+variable "gitops_repo_url" {
+  description = "Git URL Argo CD reads. Leave null to use https://github.com/<github_owner>/<github_repo>.git. The repo must be PUBLIC unless you add repository credentials to Argo CD."
+  type        = string
+  default     = null
+}
+
+variable "gitops_revision" {
+  description = "Branch, tag or commit Argo CD tracks."
+  type        = string
+  default     = "main"
+}
+
+variable "gitops_addons_path" {
+  description = "Folder inside the repo holding the add-on Application manifests."
+  type        = string
+  default     = "gitops/addons"
+}
+
+variable "argocd_chart_version" {
+  description = "argo-cd Helm chart version. Pinned on purpose. Upgrade deliberately, not by accident."
+  type        = string
+  default     = "10.20.14"
+}
+
+variable "argocd_apps_chart_version" {
+  description = "argocd-apps Helm chart version (creates the root Application)."
+  type        = string
+  default     = "2.0.10"
+}

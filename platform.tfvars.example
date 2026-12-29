@@ -1,0 +1,33 @@
+# The ONE variables file for the whole platform. Copy to platform.tfvars (git-ignored) and fill it in.
+# Every stack reads it:  terraform plan -var-file=../platform.tfvars
+#
+# Terraform prints a warning for each value a stack does not declare ("undeclared variable").
+# That is expected, because this file holds the values for all stacks. It is harmless.
+
+# --- Shared by every stack --------------------------------------------------
+subscription_id = "00000000-0000-0000-0000-000000000000" # your PERSONAL subscription
+location        = "centralindia"
+prefix          = "plab"
+github_owner    = "your-github-username"
+# github_repo   = "platform"
+
+# --- Remote state: copy these from the bootstrap outputs -----------------------
+# The tenancy stack uses them to read the infra stack's outputs. The same three values go in
+# backend.hcl, because Terraform does not allow variables inside a backend block.
+tfstate_resource_group  = "plab-tfstate-rg"
+tfstate_storage_account = "plabtfstateabcde"
+tfstate_container       = "tfstate"
+
+# --- infra stack ------------------------------------------------------------
+environment = "dev"
+
+# Check VM size availability and quota in your region before applying.
+node_vm_size = "Standard_B2s"
+node_count   = 2
+
+# kubernetes_version = "1.30" # set one minor behind latest if you want an upgrade to practise on Day 6
+
+# Argo CD reads this repo. It must be PUBLIC unless you add repository credentials.
+# The URL defaults to https://github.com/<github_owner>/<github_repo>.git
+# gitops_repo_url = "https://github.com/your-github-username/platform.git"
+gitops_revision = "main"

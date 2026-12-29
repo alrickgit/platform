@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: team-quota
+  labels:
+    {{- include "team-baseline.labels" . | nindent 4 }}
+spec:
+  hard:
+    requests.cpu: {{ .Values.quota.cpu | quote }}
+    requests.memory: {{ .Values.quota.memory | quote }}
+    pods: {{ .Values.quota.pods | quote }}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: team-defaults
+  labels:
+    {{- include "team-baseline.labels" . | nindent 4 }}
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: {{ .Values.defaults.requests.cpu | quote }}
+        memory: {{ .Values.defaults.requests.memory | quote }}
+      default:
+        memory: {{ .Values.defaults.limits.memory | quote }}

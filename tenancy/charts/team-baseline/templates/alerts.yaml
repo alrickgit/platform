@@ -1,0 +1,77 @@
+# Baseline alerts every team gets, scoped to this namespace. They watch pod and container health,
+# so they work for any app. App-level SLO alerts come from the team's own chart (needs /metrics).
+# The {{ `{{ ... }}` }} pattern stops Helm from evaluating Prometheus's own template syntax.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: team-baseline-alerts
+  labels:
+    {{- include "team-baseline.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: team-baseline.{{ .Release.Namespace }}
+      rules:
+        - alert: TeamPodCrashLooping
+          expr: max_over_time(kube_pod_container_status_waiting_reason{namespace="{{ .Release.Namespace }}",reason="CrashLoopBackOff"}[5m]) >= 1
+          for: 5m
+          labels:
+            severity: warning
+            team: {{ .Values.team | quote }}
+            environment: {{ .Values.environment | quote }}
+          annotations:
+            summary: {{ `Pod {{ $labels.pod }} ({{ $labels.container }}) is crash looping` | quote }}
+        - alert: TeamContainerOOMKilled
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}"}[10m]) > 0
+            and on (namespace, pod, container)
+            kube_pod_container_status_last_terminated_reason{namespace="{{ .Release.Namespace }}",reason="OOMKilled"} == 1
+          labels:
+            severity: warning
+            team: {{ .Values.team | quote }}
+            environment: {{ .Values.environment | quote }}
+          annotations:
+            summary: {{ `Container {{ $labels.container }} in pod {{ $labels.pod }} was OOM killed` | quote }}
+        - alert: TeamPodNotReady
+          expr: sum by (namespace, pod) (kube_pod_status_phase{namespace="{{ .Release.Namespace }}",phase=~"Pending|Unknown"}) > 0
+          for: 15m
+          labels:
+            severity: warning
+            team: {{ .Values.team | quote }}
+            environment: {{ .Values.environment | quote }}
+          annotations:
+            summary: {{ `Pod {{ $labels.pod }} has been Pending or Unknown for 15 minutes` | quote }}
+        - alert: TeamDeploymentReplicasMismatch
+          expr: kube_deployment_spec_replicas{namespace="{{ .Release.Namespace }}"} != kube_deployment_status_replicas_available{namespace="{{ .Release.Namespace }}"}
+          for: 15m
+          labels:
+            severity: warning
+            team: {{ .Values.team | quote }}
+            environment: {{ .Values.environment | quote }}
+          annotations:
+            summary: {{ `Deployment {{ $labels.deployment }} does not have all replicas available` | quote }}
+        - alert: TeamCPUThrottlingHigh
+          expr: |
+            sum by (pod, container) (increase(container_cpu_cfs_throttled_periods_total{namespace="{{ .Release.Namespace }}",container!=""}[5m]))
+            /
+            sum by (pod, container) (increase(container_cpu_cfs_periods_total{namespace="{{ .Release.Namespace }}",container!=""}[5m]))
+            > 0.25
+          for: 15m
+          labels:
+            severity: info
+            team: {{ .Values.team | quote }}
+            environment: {{ .Values.environment | quote }}
+          annotations:
+            summary: {{ `Container {{ $labels.container }} in pod {{ $labels.pod }} is CPU throttled more than 25% of the time` | quote }}
+        - alert: TeamQuotaNearlyFull
+          expr: |
+            kube_resourcequota{namespace="{{ .Release.Namespace }}",type="used"}
+            / ignoring (type)
+            kube_resourcequota{namespace="{{ .Release.Namespace }}",type="hard"}
+            > 0.9
+          for: 15m
+          labels:
+            severity: info
+            team: {{ .Values.team | quote }}
+            environment: {{ .Values.environment | quote }}
+          annotations:
+            summary: {{ `Namespace quota for {{ $labels.resource }} is over 90% used` | quote }}
